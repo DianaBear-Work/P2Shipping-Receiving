@@ -44,12 +44,19 @@ async function getAccessKeys(teamDomain, forceRefresh = false) {
   }
   let response;
   try {
-    response = await fetch(`https://${teamDomain}/cdn-cgi/access/certs`, { redirect: "error" });
-  } catch {
+    response = await fetch(`https://${teamDomain}/cdn-cgi/access/certs`);
+  } catch (error) {
+    console.error("Cloudflare Access signing-key request failed.", error);
     throw new HttpError(503, "Could not reach Cloudflare Access to validate sign-in.");
   }
   if (!response.ok) throw new HttpError(503, "Could not load Cloudflare Access signing keys.");
-  const keys = await response.json();
+  let keys;
+  try {
+    keys = await response.json();
+  } catch (error) {
+    console.error("Cloudflare Access returned invalid signing-key JSON.", error);
+    throw new HttpError(503, "Cloudflare Access returned invalid signing keys.");
+  }
   if (!Array.isArray(keys.keys)) throw new HttpError(503, "Cloudflare Access returned an invalid signing-key set.");
   cachedAccessKeys = keys.keys;
   cachedAccessKeysUntil = Date.now() + 10 * 60 * 1000;
