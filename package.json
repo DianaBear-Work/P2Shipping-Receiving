@@ -8,8 +8,7 @@
     "test": "node --test",
     "db:create": "wrangler d1 create vertiv-package-tracker",
     "db:migrate:local": "wrangler d1 migrations apply vertiv-package-tracker --local",
-    "db:migrate:remote": "wrangler d1 migrations apply vertiv-package-tracker --remote",
-    "photos:create": "wrangler r2 bucket create vertiv-package-photos"
+    "db:migrate:remote": "wrangler d1 migrations apply vertiv-package-tracker --remote"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

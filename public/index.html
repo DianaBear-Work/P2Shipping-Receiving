@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111111">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Vertiv Package Tracker shared workspace.">
+  <title>Vertiv Package Tracker</title>
+  <link rel="stylesheet" href="css/package-tracker.css">
+  <script src="js/package-tracker.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="/" aria-label="Vertiv Package Tracker home">
+      <img src="images/vertivWhiteLogo.jpg" alt="Vertiv">
+      <span class="brand-divider" aria-hidden="true"></span>
+      <span class="brand-title">PACKAGE <strong>TRACKER</strong></span>
+    </a>
+    <span class="facility-label"><span class="facility-dot"></span> Williamston, SC</span>
+  </header>
+
+  <div class="prototype-warning" id="connection-warning" role="alert">
+    <span class="warning-icon" aria-hidden="true">!</span>
+    <p><strong>Cloudflare setup required — do not enter real employee or package information yet.</strong>
+      <span id="connection-status">Shared records are not active until deployment and sign-in are configured and tested.</span></p>
+  </div>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Package Tracker navigation">
+      <p class="nav-caption">WORKSPACE</p>
+      <nav class="side-nav">
+        <button class="nav-item is-active" type="button" data-view="dashboard" aria-current="page">
+          <span class="nav-icon" aria-hidden="true">⌂</span> Dashboard
+        </button>
+        <button class="nav-item" type="button" data-view="packages">
+          <span class="nav-icon" aria-hidden="true">▤</span> Package management
+        </button>
+        <button class="nav-item" type="button" data-view="find">
+          <span class="nav-icon" aria-hidden="true">⌕</span> Find a package
+        </button>
+        <button class="nav-item" type="button" data-view="register">
+          <span class="nav-icon" aria-hidden="true">＋</span> Register package
+        </button>
+      </nav>
+      <div class="sidebar-foot">
+        <span class="prototype-dot"></span>
+        <span>Shared package workspace</span>
+      </div>
+    </aside>
+
+    <main class="main-content" id="main-content">
+      <section class="view is-visible" id="view-dashboard" aria-labelledby="page-title">
+        <div class="page-heading heading-with-actions">
+          <div>
+            <p class="eyebrow">PACKAGE OPERATIONS</p>
+            <h1 id="page-title">Package dashboard</h1>
+            <p class="page-subtitle">A clear view of package activity at Williamston.</p>
+          </div>
+          <div class="heading-actions">
+            <button type="button" class="button button-primary" data-navigate="register"><span aria-hidden="true">＋</span> Add package</button>
+          </div>
+        </div>
+
+        <label class="dashboard-search">
+          <span class="sr-only">Search packages</span>
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="dashboard-search" type="search" placeholder="Search recipient, package ID, tracking number, or location">
+          <kbd>Enter</kbd>
+        </label>
+
+        <div class="metric-grid" id="metric-grid" aria-live="polite"></div>
+
+        <div class="dashboard-grid">
+          <section class="panel activity-panel" aria-labelledby="activity-title">
+            <div class="panel-heading">
+              <div>
+                <h2 id="activity-title">Recent activity</h2>
+                <p>Latest package updates across this facility</p>
+              </div>
+              <button type="button" class="text-button" data-navigate="packages">View all packages <span aria-hidden="true">→</span></button>
+            </div>
+            <div id="recent-activity" class="activity-list"></div>
+          </section>
+
+          <section class="panel quick-panel" aria-labelledby="quick-title">
+            <div class="panel-heading">
+              <div>
+                <h2 id="quick-title">Quick actions</h2>
+                <p>Common package tasks</p>
+              </div>
+            </div>
+            <button class="quick-action" type="button" data-navigate="register">
+              <span class="quick-action-icon orange-icon" aria-hidden="true">＋</span>
+              <span><strong>Register a package</strong><small>Record a new delivery</small></span>
+              <span class="action-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="quick-action" type="button" data-navigate="find">
+              <span class="quick-action-icon gray-icon" aria-hidden="true">⌕</span>
+              <span><strong>Find a package</strong><small>Search packages and locations</small></span>
+              <span class="action-arrow" aria-hidden="true">→</span>
+            </button>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="view-packages" aria-labelledby="packages-title" hidden>
+        <div class="page-heading">
+          <p class="eyebrow">OPERATIONS</p>
+          <h1 id="packages-title">Package management</h1>
+          <p class="page-subtitle">Review packages and their current physical locations.</p>
+        </div>
+        <div class="panel list-panel">
+          <div class="list-toolbar">
+            <label class="inline-search">
+              <span class="search-icon" aria-hidden="true">⌕</span>
+              <input id="management-search" type="search" placeholder="Search packages">
+            </label>
+            <label class="select-filter">
+              <span class="sr-only">Filter by status</span>
+              <select id="status-filter">
+                <option value="">All statuses</option>
+              </select>
+            </label>
+            <span class="result-count" id="management-count"></span>
+          </div>
+          <div class="table-wrap">
+            <table class="package-table">
+              <thead><tr>
+                <th scope="col">Package</th><th scope="col">Recipient</th>
+                <th scope="col">Location</th><th scope="col">Status</th><th scope="col">Received</th>
+              </tr></thead>
+              <tbody id="package-rows"></tbody>
+            </table>
+          </div>
+          <div id="management-empty" class="empty-state" hidden>
+            <span class="empty-symbol" aria-hidden="true">▤</span>
+            <strong>No packages match</strong>
+            <p>Try a different search or register a package to get started.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-find" aria-labelledby="find-title" hidden>
+        <div class="page-heading">
+          <p class="eyebrow">PACKAGE LOOKUP</p>
+          <h1 id="find-title">Find a package</h1>
+          <p class="page-subtitle">Search by recipient, package ID, tracking number, department, or location.</p>
+        </div>
+        <div class="panel find-panel">
+          <label class="find-search">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <input id="find-search" type="search" placeholder="Try a name, package ID, or tracking number" autocomplete="off">
+            <button class="button button-primary" id="find-submit" type="button">Search</button>
+          </label>
+          <p class="search-hint">Results prominently show the current physical location.</p>
+          <div id="find-results" class="package-results"></div>
+        </div>
+      </section>
+
+      <section class="view" id="view-register" aria-labelledby="register-title" hidden>
+        <div class="page-heading">
+          <p class="eyebrow">PACKAGE OPERATIONS</p>
+          <h1 id="register-title">Register a package</h1>
+          <p class="page-subtitle">Capture delivery details and record where the package was placed.</p>
+        </div>
+        <form id="register-form" class="panel register-panel">
+          <div class="form-section-heading">
+            <span class="section-number">01</span>
+            <div><h2>Package details</h2><p>Identify the carrier and shipment.</p></div>
+          </div>
+          <div class="form-grid">
+            <label>Shipping carrier <span class="required">*</span>
+              <select name="carrier" required>
+                <option value="">Select a carrier</option><option>UPS</option><option>FedEx</option>
+                <option>USPS</option><option>DHL</option><option>Other</option>
+              </select>
+            </label>
+            <label>Carrier tracking number
+              <input name="trackingNumber" maxlength="120" autocomplete="off" placeholder="Enter tracking number">
+            </label>
+            <label>Package description
+              <input name="description" maxlength="160" placeholder="Optional description">
+            </label>
+            <label>PO #
+              <input name="purchaseOrderNumber" maxlength="100" autocomplete="off" placeholder="Purchase order number">
+            </label>
+            <label>Serial #
+              <input name="serialNumber" maxlength="100" autocomplete="off" placeholder="Package serial number">
+            </label>
+            <label>Quantity <span class="required">*</span>
+              <input name="quantity" type="number" min="1" max="999" value="1" required>
+            </label>
+          </div>
+
+          <div class="form-section-heading">
+            <span class="section-number">02</span>
+            <div><h2>Recipient</h2><p>Who should receive this delivery?</p></div>
+          </div>
+          <div class="form-grid">
+            <label>Recipient name <span class="required">*</span>
+              <input name="recipientName" maxlength="100" required autocomplete="off">
+            </label>
+            <label>Recipient email <span class="required">*</span>
+              <input name="recipientEmail" type="email" maxlength="254" required autocomplete="off">
+            </label>
+            <label>Department <span class="required">*</span>
+              <input name="department" maxlength="100" required>
+            </label>
+            <label>Facility
+              <input name="facility" value="Williamston, SC" maxlength="100" required>
+            </label>
+          </div>
+
+          <div class="form-section-heading">
+            <span class="section-number">03</span>
+            <div><h2>Receipt and location</h2><p>Always record where the package is physically placed.</p></div>
+          </div>
+          <div class="form-grid">
+            <label>Date received
+              <input name="dateReceived" type="date">
+            </label>
+            <label>Signed-in user
+              <input name="signedInUser" id="signed-in-user" readonly placeholder="Cloudflare Access sign-in required">
+            </label>
+            <label>Current location <span class="required">*</span>
+              <select name="location" required>
+                <option value="">Select a location</option>
+                <option>Shipping &amp; Receiving</option><option>Warehouse</option>
+                <option>IT Department</option><option>HR Office</option>
+                <option>Front Office</option><option>Maintenance</option>
+                <option>Quality</option><option>Production</option><option>Other</option>
+                <option>Unknown / Needs Sorting</option>
+              </select>
+            </label>
+            <label>Location details
+              <input name="locationDetails" maxlength="180" placeholder="e.g. Shelf B, Row 3">
+            </label>
+            <label class="full-width">Additional notes
+              <textarea name="notes" rows="3" maxlength="1000" placeholder="Optional notes"></textarea>
+            </label>
+          </div>
+          <div class="form-footer">
+            <p>Records are saved only after Cloudflare is configured and sign-in is active.</p>
+            <button class="button button-primary button-large" type="submit">Register package</button>
+          </div>
+          <p id="register-status" class="form-message" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="view" id="view-detail" aria-labelledby="detail-title" hidden>
+        <button class="back-link" type="button" data-navigate="packages"><span aria-hidden="true">←</span> Back to packages</button>
+        <div id="detail-content"></div>
+      </section>
+    </main>
+  </div>
+  <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
+</body>
+</html>

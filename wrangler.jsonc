@@ -1,36 +1,33 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "vertiv-package-tracker",
-  "main": "src/worker.js",
-  "compatibility_date": "2026-12-01",
-  "workers_dev": false,
-  "routes": [
-    {
-      "pattern": "packages.example.com",
-      "custom_domain": true
-    }
-  ],
-  "assets": {
-    "directory": "./public",
-    "binding": "ASSETS",
-    "run_worker_first": ["/*"]
-  },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "vertiv-package-tracker",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
-      "migrations_dir": "migrations"
-    }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "PHOTOS",
-      "bucket_name": "vertiv-package-photos"
-    }
-  ],
-  "vars": {
-    "ACCESS_TEAM_DOMAIN": "REPLACE_WITH_TEAM_NAME.cloudflareaccess.com",
-    "ACCESS_AUD": "REPLACE_WITH_ACCESS_APPLICATION_AUD_TAG"
-  }
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "vertiv-package-tracker",
+	"main": "src/worker.js",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": false,
+	"routes": [
+		{
+			"pattern": "packages.example.com",
+			"custom_domain": true
+		}
+	],
+	"assets": {
+		"directory": "./public",
+		"binding": "ASSETS",
+		"run_worker_first": [
+			"/*"
+		]
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "vertiv-package-tracker",
+			"database_id": "c0c65908-d3a8-4016-a733-70a1c2cec3f7",
+			"migrations_dir": "migrations",
+			"remote": true
+		}
+	],
+	"vars": {
+		"ACCESS_TEAM_DOMAIN": "REPLACE_WITH_TEAM_NAME.cloudflareaccess.com",
+		"ACCESS_AUD": "REPLACE_WITH_ACCESS_APPLICATION_AUD_TAG"
+	}
 }

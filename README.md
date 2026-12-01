@@ -1,8 +1,9 @@
 # Vertiv Package Tracker
 
 The site now has a Cloudflare Workers backend scaffold. When deployed behind
-Cloudflare Access, authenticated users share package records in D1 and package
-photos in a private R2 bucket. The public website files are in `public/`.
+Cloudflare Access, authenticated users share package records in D1. Photo
+uploads are disabled until an approved storage option is available. The public
+website files are in `public/`.
 
 **Do not use real package or employee information until Cloudflare is deployed,
 the Access policy is tested, and Vertiv IT/security has approved the setup.**
@@ -11,10 +12,9 @@ repository or in browser JavaScript.
 
 ## What this setup does
 
-- D1 saves package details, PO/serial numbers, user-attributed history, and
-  photo metadata.
-- R2 stores JPEG, PNG, and WebP package photos, up to 5 MB each. The bucket is
-  not made public; photos are served through the authenticated Worker.
+- D1 saves package details, PO/serial numbers, and user-attributed history.
+- Package photo uploads are currently disabled; no R2 bucket or payment method
+  is needed for the package tracker.
 - Pickup requires the collector's name and records the authenticated operator
   and server time. Package details show all three for accountability.
 - Cloudflare Access signs users in. The Worker verifies the Access JWT on
@@ -50,17 +50,14 @@ can attach a custom hostname to the Worker.
    `wrangler login` opens Cloudflare's sign-in/authorization flow. Do not copy
    credentials or API tokens into this chat or source files.
 
-2. Create the D1 database and private R2 bucket:
+2. Create the D1 database:
 
    ```powershell
    npm run db:create
-   npm run photos:create
    ```
 
    Copy the D1 `database_id` printed by the first command into
-   `wrangler.jsonc`, replacing `REPLACE_WITH_D1_DATABASE_ID`. Keep the R2
-   bucket private; do not enable public development URLs or attach a public
-   domain to it.
+   `wrangler.jsonc`, replacing `REPLACE_WITH_D1_DATABASE_ID`.
 
 3. Enable Cloudflare's **One-time PIN** identity provider in Zero Trust:
    **Integrations** > **Identity providers** > **Add new** > **One-time PIN**.
@@ -106,9 +103,8 @@ can attach a custom hostname to the Worker.
 6. Before entering real data, test with approved test accounts. Confirm that
    unauthenticated visitors are sent to sign-in/denied; allowlisted users can
    create a package and see it after reloading or signing in from another
-   device; package history records the authenticated email; photos remain
-   private and can only be viewed by allowed users; and a user outside the
-   Access policy cannot read the app or call its API directly.
+   device; package history records the authenticated email; and a user outside
+   the Access policy cannot read the app or call its API directly.
 
 Cloudflare account-specific setup, organization policy, and sign-in cannot be
 completed from this repository. Do not share account credentials or tokens to
@@ -130,9 +126,8 @@ add an authentication bypass for local or production use.
 - `public/index.html` — package tracker interface.
 - `public/js/package-tracker.js` — browser-side UI and authenticated API calls.
 - `public/css/package-tracker.css` — responsive interface styles.
-- `src/worker.js` — Access JWT verification, package API, and private photo
-  handling.
+- `src/worker.js` — Access JWT verification and package API.
 - `migrations/` — D1 schema and pickup-accountability migrations.
-- `wrangler.jsonc` — Worker, D1, R2, Access, and custom-domain configuration.
+- `wrangler.jsonc` — Worker, D1, Access, and custom-domain configuration.
 - `power-apps/` — earlier SharePoint setup notes, not used by this Cloudflare
   deployment.
