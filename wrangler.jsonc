@@ -1,15 +1,9 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "vertiv-package-tracker",
+	"name": "williamston-p2shipping",
 	"main": "src/worker.js",
 	"compatibility_date": "2026-12-01",
 	"workers_dev": false,
-	"routes": [
-		{
-			"pattern": "packages.example.com",
-			"custom_domain": true
-		}
-	],
 	"assets": {
 		"directory": "./public",
 		"binding": "ASSETS",
@@ -27,7 +21,7 @@
 		}
 	],
 	"vars": {
-		"ACCESS_TEAM_DOMAIN": "REPLACE_WITH_TEAM_NAME.cloudflareaccess.com",
-		"ACCESS_AUD": "REPLACE_WITH_ACCESS_APPLICATION_AUD_TAG"
+		"ACCESS_TEAM_DOMAIN": "diana-barakat.cloudflareaccess.com",
+		"ACCESS_AUD": "714845f98a2ecb5f84b47ce1c69b71c705e663a7d322f1493027cf9b931bb502"
 	}
 }
