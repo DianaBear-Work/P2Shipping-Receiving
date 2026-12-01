@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111111">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Williamston package checkout kiosk.">
+  <title>Package Checkout | Vertiv</title>
+  <link rel="stylesheet" href="css/package-tracker.css">
+  <script src="js/kiosk.js" defer></script>
+</head>
+<body class="kiosk-body">
+  <header class="app-header kiosk-header">
+    <div class="brand" aria-label="Vertiv Package Tracker">
+      <img src="images/vertivWhiteLogo.jpg" alt="Vertiv">
+      <span class="brand-divider" aria-hidden="true"></span>
+      <span class="brand-title">PACKAGE <strong>CHECKOUT</strong></span>
+    </div>
+    <span class="facility-label"><span class="facility-dot"></span> Williamston, SC</span>
+  </header>
+
+  <main class="kiosk-main">
+    <div class="kiosk-heading">
+      <p class="eyebrow">SHIPPING &amp; RECEIVING</p>
+      <h1>Pick up a package</h1>
+      <p>Find your package, confirm it, then enter your email and sign on the screen.</p>
+    </div>
+
+    <p id="kiosk-status" class="kiosk-status" role="status" aria-live="polite" hidden></p>
+
+    <section class="panel kiosk-panel" id="search-panel" aria-labelledby="search-title">
+      <h2 id="search-title">Find your package</h2>
+      <p class="kiosk-panel-hint">Search using your name, package ID, tracking number, PO number, or serial number.</p>
+      <form id="search-form" class="kiosk-search-form">
+        <label for="package-query">Package information</label>
+        <div class="kiosk-search-row">
+          <input id="package-query" name="query" type="search" minlength="3" maxlength="100"
+            autocomplete="off" placeholder="Enter at least 3 characters" required>
+          <button class="button button-primary button-large" type="submit">Search</button>
+        </div>
+      </form>
+      <div id="search-results" class="kiosk-results" aria-live="polite"></div>
+    </section>
+
+    <section class="panel kiosk-panel" id="checkout-panel" aria-labelledby="checkout-title" hidden>
+      <button class="back-link kiosk-back" id="back-to-search" type="button">← Search again</button>
+      <h2 id="checkout-title">Confirm package pickup</h2>
+      <div id="selected-package" class="kiosk-selected-package"></div>
+      <form id="checkout-form" class="kiosk-checkout-form">
+        <label for="collector-email">Your work email</label>
+        <input id="collector-email" name="email" type="email" maxlength="254"
+          autocomplete="email" placeholder="name@company.com" required>
+
+        <div class="signature-heading">
+          <label for="signature-canvas">Sign below</label>
+          <button class="button button-outline" id="clear-signature" type="button">Clear signature</button>
+        </div>
+        <canvas id="signature-canvas" width="900" height="240"
+          aria-label="Draw your signature here"></canvas>
+        <p class="signature-help">Use your finger or a stylus. Your email is entered by you and is not independently verified.</p>
+
+        <label class="kiosk-confirmation">
+          <input name="confirmPickup" type="checkbox" required>
+          <span>I confirm I am taking this package.</span>
+        </label>
+        <button class="button button-primary button-large kiosk-submit" type="submit">Sign out package</button>
+      </form>
+    </section>
+
+    <section class="panel kiosk-panel kiosk-success" id="success-panel" aria-labelledby="success-title" hidden>
+      <div class="kiosk-success-icon" aria-hidden="true">✓</div>
+      <h2 id="success-title">Package signed out</h2>
+      <p id="success-message"></p>
+      <button class="button button-primary button-large" id="new-checkout" type="button">Start another checkout</button>
+    </section>
+
+    <p class="kiosk-privacy-note">Checkout details are saved to the package record and visible to Shipping &amp; Receiving staff.</p>
+  </main>
+</body>
+</html>

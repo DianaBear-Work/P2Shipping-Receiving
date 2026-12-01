@@ -321,6 +321,7 @@
               ${record.pickedUpAt ? detailField("Picked up by", record.pickedUpBy) : ""}
               ${record.pickedUpAt ? detailField("Checkout recorded by", record.pickedUpRecordedBy) : ""}
               ${record.pickedUpAt ? detailField("Checkout time", formatTime(record.pickedUpAt)) : ""}
+              ${record.hasPickupSignature ? `<div class="detail-field detail-signature"><small>Pickup signature</small><img src="/api/packages/${encodeURIComponent(record.packageId)}/pickup-signature" alt="Signature captured at kiosk" loading="lazy"></div>` : ""}
               ${detailField("Additional notes", record.notes)}
             </div>
           </section>

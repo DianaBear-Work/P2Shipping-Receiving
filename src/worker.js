@@ -131,6 +131,25 @@ function requireMethod(request, expected) {
   if (request.method !== expected) throw new HttpError(405, "Method not allowed.");
 }
 
+function kioskIdentityEmail(env) {
+  return String(env.KIOSK_ACCESS_EMAIL || "").trim().toLowerCase();
+}
+
+function requireKioskAccess(identity, env) {
+  const kioskEmail = kioskIdentityEmail(env);
+  if (!kioskEmail) {
+    throw new HttpError(503, "Checkout kiosk is not configured. Set its dedicated Cloudflare Access email first.");
+  }
+  if (identity.email !== kioskEmail) throw new HttpError(403, "This sign-in is not authorized for the checkout kiosk.");
+}
+
+function requireOperatorAccess(identity, env) {
+  const kioskEmail = kioskIdentityEmail(env);
+  if (kioskEmail && identity.email === kioskEmail) {
+    throw new HttpError(403, "This sign-in is limited to the checkout kiosk.");
+  }
+}
+
 function requiredText(value, label, maxLength, optional = false) {
   if (typeof value !== "string") {
     if (optional && (value === undefined || value === null)) return "";
@@ -209,6 +228,7 @@ function mapPackage(row, history) {
     pickedUpBy: row.picked_up_by,
     pickedUpRecordedBy: row.picked_up_recorded_by,
     pickedUpAt: row.picked_up_at,
+    hasPickupSignature: Boolean(row.picked_up_checkout_id),
     history: history.filter(event => event.package_id === row.package_id).map(event => ({
       action: event.action,
       detail: event.detail,
@@ -323,8 +343,164 @@ async function updatePackage(request, env, identity, packageId) {
   return json((await listPackages(env)).find(item => item.packageId === packageId));
 }
 
+function validatePngSignature(value) {
+  const dataUrl = requiredText(value, "Signature", 87400);
+  const prefix = "data:image/png;base64,";
+  if (!dataUrl.startsWith(prefix)) throw new HttpError(400, "The signature must be a PNG image.");
+  const encoded = dataUrl.slice(prefix.length);
+  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
+    throw new HttpError(400, "The signature image is invalid.");
+  }
+  let decoded;
+  try {
+    decoded = atob(encoded);
+  } catch {
+    throw new HttpError(400, "The signature image is invalid.");
+  }
+  if (decoded.length < 8 || decoded.length > 65536) {
+    throw new HttpError(400, "The signature image must be 64 KB or smaller.");
+  }
+  const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
+  if (!pngSignature.every((byte, index) => decoded.charCodeAt(index) === byte)) {
+    throw new HttpError(400, "The signature image is invalid.");
+  }
+  return encoded;
+}
+
+async function kioskSearch(request, env, identity) {
+  requireKioskAccess(identity, env);
+  requireMethod(request, "GET");
+  const query = requiredText(new URL(request.url).searchParams.get("q"), "Search", 100);
+  if (query.length < 3) throw new HttpError(400, "Enter at least 3 characters to search.");
+  const result = await env.DB.prepare(`SELECT package_id, recipient_name, description,
+    purchase_order_number, serial_number, tracking_number, quantity, status
+    FROM packages
+    WHERE status NOT IN ('Picked Up', 'Returned')
+      AND (
+        instr(lower(package_id), lower(?)) > 0 OR
+        instr(lower(recipient_name), lower(?)) > 0 OR
+        instr(lower(description), lower(?)) > 0 OR
+        instr(lower(purchase_order_number), lower(?)) > 0 OR
+        instr(lower(serial_number), lower(?)) > 0 OR
+        instr(lower(tracking_number), lower(?)) > 0
+      )
+    ORDER BY created_at DESC LIMIT 10`)
+    .bind(query, query, query, query, query, query)
+    .all();
+  return json(result.results.map(row => ({
+    packageId: row.package_id,
+    recipientName: row.recipient_name,
+    description: row.description,
+    purchaseOrderNumber: row.purchase_order_number,
+    serialNumber: row.serial_number,
+    trackingNumber: row.tracking_number,
+    quantity: row.quantity,
+    status: row.status
+  })));
+}
+
+async function kioskCheckout(request, env, identity, packageId) {
+  requireKioskAccess(identity, env);
+  requireMethod(request, "POST");
+  if (Number(request.headers.get("Content-Length") || 0) > 98304) {
+    throw new HttpError(413, "Checkout details are too large.");
+  }
+  const text = await request.text();
+  if (new TextEncoder().encode(text).byteLength > 98304) {
+    throw new HttpError(413, "Checkout details are too large.");
+  }
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new HttpError(400, "Request body must be valid JSON.");
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new HttpError(400, "Checkout details must be a JSON object.");
+  }
+  const collectorEmail = requiredText(body.email, "Email", 254).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(collectorEmail)) {
+    throw new HttpError(400, "Enter a valid email address.");
+  }
+  const signature = validatePngSignature(body.signature);
+  const current = await env.DB.prepare("SELECT status FROM packages WHERE package_id = ?")
+    .bind(packageId)
+    .first();
+  if (!current) throw new HttpError(404, "Package not found.");
+  if (["Picked Up", "Returned"].includes(current.status)) {
+    throw new HttpError(409, "This package is no longer available for checkout.");
+  }
+
+  const now = new Date().toISOString();
+  const checkoutId = crypto.randomUUID();
+  const update = env.DB.prepare(`UPDATE packages SET status = 'Picked Up', picked_up_by = ?,
+    picked_up_recorded_by = ?, picked_up_at = ?, picked_up_checkout_id = ?, updated_at = ?
+    WHERE package_id = ? AND status NOT IN ('Picked Up', 'Returned')`)
+    .bind(collectorEmail, identity.email, now, checkoutId, now, packageId);
+  const saveSignature = env.DB.prepare(`INSERT INTO package_pickup_signatures
+    (checkout_id, package_id, collector_email, signature_png_base64, signed_at)
+    SELECT ?, ?, ?, ?, ?
+    WHERE EXISTS (SELECT 1 FROM packages WHERE package_id = ? AND picked_up_checkout_id = ?)`)
+    .bind(checkoutId, packageId, collectorEmail, signature, now, packageId, checkoutId);
+  const saveHistory = env.DB.prepare(`INSERT INTO package_history
+    (package_id, action, detail, employee, time)
+    SELECT ?, ?, ?, ?, ?
+    WHERE EXISTS (SELECT 1 FROM packages WHERE package_id = ? AND picked_up_checkout_id = ?)`)
+    .bind(
+      packageId,
+      "Package Picked Up",
+      `${current.status} → Picked Up · Email entered at kiosk: ${collectorEmail}`,
+      identity.email,
+      now,
+      packageId,
+      checkoutId
+    );
+  const results = await env.DB.batch([update, saveSignature, saveHistory]);
+  if (results[0]?.meta?.changes !== 1) {
+    throw new HttpError(409, "This package was checked out by someone else. Search again.");
+  }
+  return json({ packageId, status: "Picked Up", email: collectorEmail, pickedUpAt: now });
+}
+
+async function getPickupSignature(env, packageId) {
+  const row = await env.DB.prepare(`SELECT signature_png_base64
+    FROM packages p
+    JOIN package_pickup_signatures s ON s.checkout_id = p.picked_up_checkout_id
+    WHERE p.package_id = ?`)
+    .bind(packageId)
+    .first();
+  if (!row) throw new HttpError(404, "Pickup signature not found.");
+  const binary = atob(row.signature_png_base64);
+  const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+  return new Response(bytes, {
+    headers: {
+      "Content-Type": "image/png",
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff"
+    }
+  });
+}
+
 async function handleApi(request, env, identity) {
   const url = new URL(request.url);
+  if (url.pathname === "/api/kiosk/me") {
+    requireMethod(request, "GET");
+    requireKioskAccess(identity, env);
+    return json({ ready: true });
+  }
+  if (url.pathname === "/api/kiosk/packages") return kioskSearch(request, env, identity);
+  const kioskCheckoutMatch = url.pathname.match(/^\/api\/kiosk\/packages\/([^/]+)\/checkout$/);
+  if (kioskCheckoutMatch) {
+    let packageId;
+    try {
+      packageId = decodeURIComponent(kioskCheckoutMatch[1]);
+    } catch {
+      throw new HttpError(400, "Invalid package ID.");
+    }
+    if (!/^WIL-PKG-[A-F0-9]{32}$/.test(packageId)) throw new HttpError(400, "Invalid package ID.");
+    return kioskCheckout(request, env, identity, packageId);
+  }
+  requireOperatorAccess(identity, env);
   if (url.pathname === "/api/me") {
     requireMethod(request, "GET");
     return json({ email: identity.email });
@@ -333,6 +509,19 @@ async function handleApi(request, env, identity) {
     if (request.method === "GET") return json(await listPackages(env));
     if (request.method === "POST") return createPackage(request, env, identity);
     throw new HttpError(405, "Method not allowed.");
+  }
+
+  const signatureMatch = url.pathname.match(/^\/api\/packages\/([^/]+)\/pickup-signature$/);
+  if (signatureMatch) {
+    requireMethod(request, "GET");
+    let packageId;
+    try {
+      packageId = decodeURIComponent(signatureMatch[1]);
+    } catch {
+      throw new HttpError(400, "Invalid package ID.");
+    }
+    if (!/^WIL-PKG-[A-F0-9]{32}$/.test(packageId)) throw new HttpError(400, "Invalid package ID.");
+    return getPickupSignature(env, packageId);
   }
 
   const actionMatch = url.pathname.match(/^\/api\/packages\/([^/]+)\/actions$/);
@@ -357,6 +546,11 @@ export default {
       const url = new URL(request.url);
       if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
         return await handleApi(request, env, identity);
+      }
+      const kioskEmail = kioskIdentityEmail(env);
+      if (kioskEmail && identity.email === kioskEmail &&
+        !["/kiosk.html", "/css/package-tracker.css", "/js/kiosk.js", "/images/vertivWhiteLogo.jpg"].includes(url.pathname)) {
+        throw new HttpError(403, "This sign-in is limited to the checkout kiosk.");
       }
       const asset = await env.ASSETS.fetch(request);
       const headers = new Headers(asset.headers);
